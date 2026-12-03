@@ -11,9 +11,18 @@ from fetch_gdf import fetch_boundaries
 from load_input import load_input
 from merge_data import merge_data
 
-# Column shown on the map for now.
-# TODO: layers -> add "savings" as a second choropleth layer + checkbox/program filter
-VALUE_COL = "spending"
+
+# ---- Page text ----
+st.title("Energize Delaware Impact Map")
+st.write("Spending and Energy Savings since 2024. ")
+
+
+# ---- Metric toggle: choose which money column colors the map ----
+# Maps the label shown on the button -> (dataframe column, legend title)
+METRICS = {
+    "Spending": ("spending", "Dollars spent"),
+    "Annual savings": ("savings", "Annual savings ($)"),
+}
 
 
 # ---- Cached data loaders (Streamlit re-runs the script on every interaction,
@@ -35,14 +44,24 @@ df = get_input()
 # Every program found in the CSV, sorted alphabetically
 all_programs = sorted(df["program"].dropna().unique())
 
-st.sidebar.header("Programs")
+# ---- Filters (collapsible box, open by default) ----
+with st.expander("Filters", expanded=True):
+    # Which money column colors the map
+    choice = st.radio("Show on map", list(METRICS), horizontal=True)
 
-# One checkbox per program; value=True means all start checked.
-# The key keeps each checkbox's state stable between Streamlit re-runs.
-selected_programs = [
-    p for p in all_programs
-    if st.sidebar.checkbox(p, value=True, key=f"prog_{p}")
-]
+    # One checkbox per program, all checked by default.
+    # Two columns keep a long list from taking up too much height.
+    st.write("Programs")
+    cols = st.columns(2)
+
+    # One checkbox per program; value=True means all start checked.
+    # The key keeps each checkbox's state stable between Streamlit re-runs.
+    selected_programs = [
+        p for i, p in enumerate(all_programs)
+        if cols[i % 2].checkbox(p, value=True, key=f"prog_{p}")
+    ]
+
+VALUE_COL, LEGEND_TITLE = METRICS[choice]
 
 # If everything is unchecked there's nothing to draw, so stop early
 # (folium's Choropleth errors out on empty data)
@@ -52,10 +71,6 @@ if not selected_programs:
 
 # Merge using only the checked programs
 merged, unmatched = merge_data(gdf, df, programs=selected_programs)
-
-# ---- Page text ----
-st.title("Energize Delaware Impact Map")
-st.write("Spending and Energy Savings since 2024. ")
 
 # ---- Build the map ----
 m = folium.Map(location=[39.2, -75.5], zoom_start=9, tiles=None)
@@ -110,7 +125,7 @@ def add_vertical_legend(m, title, vmin, vmax,
 
 vals = merged[VALUE_COL].dropna()
 if len(vals):
-    add_vertical_legend(m, "Dollars spent", vals.min(), vals.max())
+    add_vertical_legend(m, LEGEND_TITLE, vals.min(), vals.max())
 
 # Invisible layer on top that adds hover highlight + tooltip, and makes towns clickable.
 # Tooltip now shows both money columns.
