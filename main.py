@@ -21,7 +21,7 @@ st.write("Spending and Energy Savings since 2024. ")
 # Maps the label shown on the button -> (dataframe column, legend title)
 METRICS = {
     "Spending": ("spending", "Dollars spent"),
-    "Annual savings": ("savings", "Annual savings ($)"),
+    "Savings": ("savings", "Lifetime savings"),
 }
 
 
@@ -44,24 +44,24 @@ df = get_input()
 # Every program found in the CSV, sorted alphabetically
 all_programs = sorted(df["program"].dropna().unique())
 
-# ---- Filters (collapsible box, open by default) ----
-with st.expander("Filters", expanded=True):
-    # Which money column colors the map
-    choice = st.radio("Show on map", list(METRICS), horizontal=True)
+# ---- Filters (sidebar) ----
+# Which money column colors/sizes the map and drives the bar chart
+st.sidebar.header("Spending vs Savings")
+choice = st.sidebar.radio(list(METRICS))
 
-    # One checkbox per program, all checked by default.
-    # Two columns keep a long list from taking up too much height.
-    st.write("Programs")
-    cols = st.columns(2)
-
-    # One checkbox per program; value=True means all start checked.
-    # The key keeps each checkbox's state stable between Streamlit re-runs.
-    selected_programs = [
-        p for i, p in enumerate(all_programs)
-        if cols[i % 2].checkbox(p, value=True, key=f"prog_{p}")
-    ]
+# One checkbox per program, all checked by default
+st.sidebar.header("Programs")
+selected_programs = [
+    p for p in all_programs
+    if st.sidebar.checkbox(p, value=True, key=f"prog_{p}")
+]
 
 VALUE_COL, LEGEND_TITLE = METRICS[choice]
+
+# Nothing selected -> nothing to draw
+if not selected_programs:
+    st.warning("Select at least one program in the sidebar.")
+    st.stop()
 
 # If everything is unchecked there's nothing to draw, so stop early
 # (folium's Choropleth errors out on empty data)
@@ -87,7 +87,7 @@ with tab_map:
 
 
     # ---- Render the map ----
-    out = st_folium(m, width=500, height=800)
+    out = st_folium(m, width=600, height=800)
 
     # ---- Handle clicks ----
     clicked = (out or {}).get("last_active_drawing")

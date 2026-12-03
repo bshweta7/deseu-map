@@ -19,7 +19,7 @@ def add_color_legend(m, title, vmin, vmax, colors):
     """Vertical gradient legend (high values on top), bottom-right of the map."""
     gradient = ", ".join(reversed(colors))   # CSS runs top -> bottom
     html = f"""
-    <div style="position: fixed; bottom: 30px; right: 10px; z-index: 9999;
+    <div style="position: absolute; top: 10px; left: 10px; z-index: 9999;
                 background: white; padding: 8px 10px; border: 1px solid #999;
                 border-radius: 4px; font-size: 12px;">
       <div style="margin-bottom: 6px;"><b>{title}</b></div>
@@ -37,7 +37,7 @@ def add_color_legend(m, title, vmin, vmax, colors):
 
 
 def build_base_map():
-    m = folium.Map(location=[39.2, -75.5], zoom_start=9, tiles=None)
+    m = folium.Map(location=[39.1, -75.5], zoom_start=9, tiles=None)
 
     # Light gray basemap
     folium.TileLayer(
@@ -208,3 +208,8 @@ def bubble_map_choro(m, merged, VALUE_COL, LEGEND_TITLE):
 #         p = clicked["properties"]
 #         st.metric(p["NAME"], p["spent"])
 #         st.metric(f"{p['NAME']} annual savings", p["saved"])
+
+
+
+
+
