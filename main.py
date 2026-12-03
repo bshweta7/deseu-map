@@ -72,77 +72,96 @@ if not selected_programs:
 # Merge using only the checked programs
 merged, unmatched = merge_data(gdf, df, programs=selected_programs)
 
-# ---- Build the map ----
-m = folium.Map(location=[39.2, -75.5], zoom_start=9, tiles=None)
+tab_map, tab_bar = st.tabs(["Map", "Bar chart"])
 
-# Light gray basemap
-folium.TileLayer(
-    tiles="https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}",
-    attr="Esri, HERE, Garmin, © OpenStreetMap contributors",
-    name="Light gray",
-).add_to(m)
+with tab_map:
+    # ---- Build the map ----
+    m = folium.Map(location=[39.2, -75.5], zoom_start=9, tiles=None)
 
-# Colored fill by value. Towns with no data are drawn light gray.
-choro = folium.Choropleth(
-    geo_data=merged,
-    data=merged[["key", VALUE_COL]].dropna(),
-    columns=["key", VALUE_COL],
-    key_on="feature.properties.key",
-    fill_color="YlOrRd",
-    nan_fill_color="lightgray",
-).add_to(m)
+    # Light gray basemap
+    folium.TileLayer(
+        tiles="https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}",
+        attr="Esri, HERE, Garmin, © OpenStreetMap contributors",
+        name="Light gray",
+    ).add_to(m)
 
-# Remove the default horizontal color bar (it's stored as a child named "color_map...")
-for child_name in list(choro._children):
-    if child_name.startswith("color_map"):
-        del choro._children[child_name]
+    # Colored fill by value. Towns with no data are drawn light gray.
+    choro = folium.Choropleth(
+        geo_data=merged,
+        data=merged[["key", VALUE_COL]].dropna(),
+        columns=["key", VALUE_COL],
+        key_on="feature.properties.key",
+        fill_color="YlOrRd",
+        nan_fill_color="lightgray",
+    ).add_to(m)
+
+    # Remove the default horizontal color bar (it's stored as a child named "color_map...")
+    for child_name in list(choro._children):
+        if child_name.startswith("color_map"):
+            del choro._children[child_name]
 
 
-def add_vertical_legend(m, title, vmin, vmax,
-                        colors=("#ffffcc", "#ffeda0", "#fed976", "#feb24c",
-                                "#fd8d3c", "#fc4e2a", "#e31a1c", "#bd0026", "#800026")):
-    """Add a vertical gradient legend (high values on top) to the bottom-right of the map."""
-    # CSS gradient runs top -> bottom, so reverse the colors to put the max at the top
-    gradient = ", ".join(reversed(colors))
-    html = f"""
-    <div style="position: fixed; bottom: 30px; right: 10px; z-index: 9999;
-                background: white; padding: 8px 10px; border: 1px solid #999;
-                border-radius: 4px; font-size: 12px;">
-      <div style="margin-bottom: 6px;"><b>{title}</b></div>
-      <div style="display: flex; align-items: stretch;">
-        <div style="width: 16px; height: 140px;
-                    background: linear-gradient(to bottom, {gradient});"></div>
-        <div style="display: flex; flex-direction: column;
-                    justify-content: space-between; margin-left: 6px;">
-          <span>${vmax:,.0f}</span>
-          <span>${vmin:,.0f}</span>
+    def add_vertical_legend(m, title, vmin, vmax,
+                            colors=("#ffffcc", "#ffeda0", "#fed976", "#feb24c",
+                                    "#fd8d3c", "#fc4e2a", "#e31a1c", "#bd0026", "#800026")):
+        """Add a vertical gradient legend (high values on top) to the bottom-right of the map."""
+        # CSS gradient runs top -> bottom, so reverse the colors to put the max at the top
+        gradient = ", ".join(reversed(colors))
+        html = f"""
+        <div style="position: fixed; bottom: 30px; right: 10px; z-index: 9999;
+                    background: white; padding: 8px 10px; border: 1px solid #999;
+                    border-radius: 4px; font-size: 12px;">
+          <div style="margin-bottom: 6px;"><b>{title}</b></div>
+          <div style="display: flex; align-items: stretch;">
+            <div style="width: 16px; height: 140px;
+                        background: linear-gradient(to bottom, {gradient});"></div>
+            <div style="display: flex; flex-direction: column;
+                        justify-content: space-between; margin-left: 6px;">
+              <span>${vmax:,.0f}</span>
+              <span>${vmin:,.0f}</span>
+            </div>
+          </div>
         </div>
-      </div>
-    </div>
-    """
-    m.get_root().html.add_child(folium.Element(html))
+        """
+        m.get_root().html.add_child(folium.Element(html))
 
 
-vals = merged[VALUE_COL].dropna()
-if len(vals):
-    add_vertical_legend(m, LEGEND_TITLE, vals.min(), vals.max())
+    vals = merged[VALUE_COL].dropna()
+    if len(vals):
+        add_vertical_legend(m, LEGEND_TITLE, vals.min(), vals.max())
 
-# Invisible layer on top that adds hover highlight + tooltip, and makes towns clickable.
-# Tooltip now shows both money columns.
-folium.GeoJson(
-    merged[["NAME", "spent", "saved", "geometry"]],
-    style_function=lambda f: {"fillOpacity": 0, "weight": 0},
-    highlight_function=lambda f: {"weight": 2, "color": "#333", "fillOpacity": 0.1},
-    tooltip=folium.GeoJsonTooltip(
-        fields=["NAME", "spent", "saved"],
-        aliases=["Town", "Spent", "Annual savings"],
-    ),
-).add_to(m)
+    # Invisible layer on top that adds hover highlight + tooltip, and makes towns clickable.
+    # Tooltip now shows both money columns.
+    folium.GeoJson(
+        merged[["NAME", "spent", "saved", "geometry"]],
+        style_function=lambda f: {"fillOpacity": 0, "weight": 0},
+        highlight_function=lambda f: {"weight": 2, "color": "#333", "fillOpacity": 0.1},
+        tooltip=folium.GeoJsonTooltip(
+            fields=["NAME", "spent", "saved"],
+            aliases=["Town", "Spent", "Annual savings"],
+        ),
+    ).add_to(m)
 
-# ---- Render the map and handle clicks ----
-out = st_folium(m, width=500, height=800)
-clicked = (out or {}).get("last_active_drawing")
-if clicked:
-    p = clicked["properties"]
-    st.metric(p["NAME"], p["spent"])
-    st.metric(f"{p['NAME']} annual savings", p["saved"])
+    # ---- Render the map and handle clicks ----
+    out = st_folium(m, width=500, height=800)
+    clicked = (out or {}).get("last_active_drawing")
+    if clicked:
+        p = clicked["properties"]
+        st.metric(p["NAME"], p["spent"])
+        st.metric(f"{p['NAME']} annual savings", p["saved"])
+
+with tab_bar:
+    # One row per town, only the metric chosen in the filters, towns with data only
+    chart_df = merged[["NAME", VALUE_COL]].dropna(subset=[VALUE_COL])
+
+    if chart_df.empty:
+        st.info("No data for the selected programs.")
+    else:
+        st.bar_chart(
+            chart_df,
+            x="NAME",
+            y=VALUE_COL,
+            x_label="Town",
+            y_label=LEGEND_TITLE,
+            sort=f"-{VALUE_COL}",   # largest bar first
+        )
