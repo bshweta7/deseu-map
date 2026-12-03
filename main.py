@@ -47,7 +47,7 @@ all_programs = sorted(df["program"].dropna().unique())
 # ---- Filters (sidebar) ----
 # Which money column colors/sizes the map and drives the bar chart
 st.sidebar.header("Spending vs Savings")
-choice = st.sidebar.radio(list(METRICS))
+choice = st.sidebar.radio("", list(METRICS))
 
 # One checkbox per program, all checked by default
 st.sidebar.header("Programs")
