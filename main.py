@@ -1,13 +1,11 @@
-import io
 import pandas as pd
 import geopandas as gpd
 import folium
 import requests, certifi
 import streamlit as st
 from streamlit_folium import st_folium
+import pandas as pd
 
-TOWN_COL = "town"
-VALUE_COL = "dollars"
 URL = "https://www2.census.gov/geo/tiger/GENZ2023/shp/cb_2023_10_place_500k.zip"
 
 
@@ -21,34 +19,47 @@ def load_boundaries():
     g["key"] = g["NAME"].str.lower().str.strip()
     return g
 
-
-st.title("Delaware spending by town")
-st.write("Energize Delaware spending on HEC2 direct installs since 2024.")
-
 gdf = load_boundaries()
 
-df = pd.read_csv("hec2-utilities.csv")
-df.columns = df.columns.str.strip().str.lower()   # guards against stray spaces/caps
 
-df["key"] = df[TOWN_COL].astype(str).str.lower().str.strip()
-df[VALUE_COL] = pd.to_numeric(
-    df[VALUE_COL].astype(str).str.replace(r"[$,]", "", regex=True),
-    errors="coerce",
-)
+TOWN_COL = "town"
+VALUE_COL = "spending" # TODO ADD OVERLAY OF SAVINGS
+INPUT_FILE = "data/all_data.csv"
 
-# total duplicate towns; keeps only key + dollars
-df = df.groupby("key", as_index=False)[VALUE_COL].sum()
+# Read Data
+df = pd.read_csv(INPUT_FILE)
+df.columns = df.columns.str.strip().str.lower()
+print(df.columns)
+
 
 # towns in your CSV with no matching boundary
-unmatched = df[~df["key"].isin(gdf["key"])]
+unmatched = df[~df["town"].isin(gdf["key"])]
 # if len(unmatched):
 #     st.warning(f"No boundary found for: {', '.join(unmatched['key'])}")
 
+df["key"] = df["town"].str.lower()
+df["spending"] = (
+    df["spending"]
+    .str.replace("$", "", regex=False)
+    .str.replace(",", "", regex=False)
+    .astype(float)
+)
+
+# print("matches:", df["key"].isin(gdf["key"]).sum(), "of", len(df))
+# print("gdf-only sample:", sorted(set(gdf["key"]) - set(df["key"])))
+# print("df-only sample:", sorted(set(df["key"]) - set(gdf["key"])))
+# print("all gdf options:", sorted(set(gdf["key"])))
 merged = gdf.merge(df, on="key", how="left")
 merged["spent"] = merged[VALUE_COL].apply(
     lambda v: "No data" if pd.isna(v) else f"${v:,.0f}"
 )
-m = folium.Map(location=[39.0, -75.5], zoom_start=8, tiles=None)
+
+
+
+st.title("Delaware spending by town")
+st.write("Energize Delaware spending on HEC2 direct installs since 2024.")
+
+m = folium.Map(location=[39.2, -75.5], zoom_start=9, tiles=None)
 folium.TileLayer(
     tiles="https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}",
     attr="Esri, HERE, Garmin, © OpenStreetMap contributors",
@@ -70,9 +81,9 @@ folium.GeoJson(
     tooltip=folium.GeoJsonTooltip(fields=["NAME", "spent"], aliases=["Town", "Spent"]),
 ).add_to(m)
 
-st_folium(m, width=800, height=600)
+# st_folium(m, width=400, height=600)
 
-out = st_folium(m, width=800, height=600)
+out = st_folium(m, width=500, height=1000)
 clicked = (out or {}).get("last_active_drawing")
 if clicked:
     p = clicked["properties"]
