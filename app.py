@@ -31,8 +31,27 @@ def get_input():
 gdf = get_boundaries()
 df = get_input()
 
-# Merge (later: pass programs=[...] from the checkbox filter)
-merged, unmatched = merge_data(gdf, df)
+# ---- Program filter (sidebar checklist) ----
+# Every program found in the CSV, sorted alphabetically
+all_programs = sorted(df["program"].dropna().unique())
+
+st.sidebar.header("Programs")
+
+# One checkbox per program; value=True means all start checked.
+# The key keeps each checkbox's state stable between Streamlit re-runs.
+selected_programs = [
+    p for p in all_programs
+    if st.sidebar.checkbox(p, value=True, key=f"prog_{p}")
+]
+
+# If everything is unchecked there's nothing to draw, so stop early
+# (folium's Choropleth errors out on empty data)
+if not selected_programs:
+    st.warning("Select at least one program in the sidebar.")
+    st.stop()
+
+# Merge using only the checked programs
+merged, unmatched = merge_data(gdf, df, programs=selected_programs)
 
 # ---- Page text ----
 st.title("Energize Delaware Impact Map")
