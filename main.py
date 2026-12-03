@@ -1,4 +1,4 @@
-"""Streamlit app: Delaware spending by town. Run with:  streamlit run app.py
+"""Streamlit app: Delaware spending by town. Run with:  streamlit run main.py
 
 All data work lives in fetch_gdf.py, load_input.py and merge_data.py.
 This file is only the UI.
