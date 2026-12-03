@@ -2,7 +2,7 @@
 Read the input CSV and clean it up.
 
 Expected CSV header:
-    Program,Town,Spending,Annual Savings ($),Notes,Date
+    Program,Town,Spending,Annual Savings ($),Lifetime Savings,Notes
 """
 import pandas as pd
 
@@ -28,7 +28,7 @@ def load_input(path: str = INPUT_FILE) -> pd.DataFrame:
 
     # Normalize headers: strip spaces, lowercase, and give the savings column a simple name
     df.columns = df.columns.str.strip().str.lower()
-    df = df.rename(columns={"annual savings ($)": "savings"})
+    df = df.rename(columns={"lifetime savings": "savings"})
 
     # Clean text columns
     df["program"] = df["program"].astype(str).str.strip()
@@ -37,9 +37,6 @@ def load_input(path: str = INPUT_FILE) -> pd.DataFrame:
     # Both money columns -> floats
     df["spending"] = _money_to_float(df["spending"])
     df["savings"] = _money_to_float(df["savings"])
-
-    # Date -> real datetime (bad values become NaT instead of crashing)
-    df["date"] = pd.to_datetime(df["date"], errors="coerce")
 
     # Join key: matches the "key" column on the boundary GeoDataFrame
     df["key"] = df["town"].str.lower().str.strip()

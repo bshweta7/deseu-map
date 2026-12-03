@@ -9,6 +9,7 @@ from streamlit_folium import st_folium
 
 from fetch_gdf import fetch_boundaries
 from load_input import load_input
+from map_logic import build_base_map, add_bubble_legend, bubble_radius
 from merge_data import merge_data
 
 
@@ -75,15 +76,8 @@ merged, unmatched = merge_data(gdf, df, programs=selected_programs)
 tab_map, tab_bar = st.tabs(["Map", "Bar chart"])
 
 with tab_map:
-    # ---- Build the map ----
-    m = folium.Map(location=[39.2, -75.5], zoom_start=9, tiles=None)
 
-    # Light gray basemap
-    folium.TileLayer(
-        tiles="https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}",
-        attr="Esri, HERE, Garmin, © OpenStreetMap contributors",
-        name="Light gray",
-    ).add_to(m)
+    m = build_base_map()
 
     # Colored fill by value. Towns with no data are drawn light gray.
     choro = folium.Choropleth(
@@ -108,21 +102,21 @@ with tab_map:
         # CSS gradient runs top -> bottom, so reverse the colors to put the max at the top
         gradient = ", ".join(reversed(colors))
         html = f"""
-        <div style="position: fixed; bottom: 30px; right: 10px; z-index: 9999;
-                    background: white; padding: 8px 10px; border: 1px solid #999;
-                    border-radius: 4px; font-size: 12px;">
-          <div style="margin-bottom: 6px;"><b>{title}</b></div>
-          <div style="display: flex; align-items: stretch;">
-            <div style="width: 16px; height: 140px;
-                        background: linear-gradient(to bottom, {gradient});"></div>
-            <div style="display: flex; flex-direction: column;
-                        justify-content: space-between; margin-left: 6px;">
-              <span>${vmax:,.0f}</span>
-              <span>${vmin:,.0f}</span>
+            <div style="position: fixed; bottom: 30px; right: 10px; z-index: 9999;
+                        background: white; padding: 8px 10px; border: 1px solid #999;
+                        border-radius: 4px; font-size: 12px;">
+              <div style="margin-bottom: 6px;"><b>{title}</b></div>
+              <div style="display: flex; align-items: stretch;">
+                <div style="width: 16px; height: 140px;
+                            background: linear-gradient(to bottom, {gradient});"></div>
+                <div style="display: flex; flex-direction: column;
+                            justify-content: space-between; margin-left: 6px;">
+                  <span>${vmax:,.0f}</span>
+                  <span>${vmin:,.0f}</span>
+                </div>
+              </div>
             </div>
-          </div>
-        </div>
-        """
+            """
         m.get_root().html.add_child(folium.Element(html))
 
 
@@ -150,6 +144,39 @@ with tab_map:
         st.metric(p["NAME"], p["spent"])
         st.metric(f"{p['NAME']} annual savings", p["saved"])
 
+    # # Bubble color depends on the metric so the two views look different
+    # BUBBLE_COLOR = "#e6550d" if VALUE_COL == "spending" else "#31a354"
+    #
+    # # Town centroids: compute in a projected CRS (Delaware State Plane, meters)
+    # # so the centroid is accurate, then convert back to lat/lon for folium.
+    # centroids = merged.geometry.to_crs(2893).centroid.to_crs(4326)
+    #
+    # # Faint town outlines + hover tooltip + click (kept from before).
+    # folium.GeoJson(
+    #     merged[["NAME", "spent", "saved", "geometry"]],
+    #     style_function=lambda f: {"fillOpacity": 0, "weight": 0.7, "color": "#999"},
+    #     highlight_function=lambda f: {"weight": 2, "color": "#333", "fillOpacity": 0.1},
+    #     tooltip=folium.GeoJsonTooltip(
+    #         fields=["NAME", "spent", "saved"],
+    #         aliases=["Town", "Spent", "Annual savings"],
+    #     ),
+    # ).add_to(m)
+    #
+    # # One bubble per town that has a value for the selected metric
+    # vmax = merged[VALUE_COL].max()
+    # if merged[VALUE_COL].notna().any() and vmax > 0:
+    #     for val, pt in zip(merged[VALUE_COL], centroids):
+    #         if val is None or val != val or val <= 0:  # skip NaN / zero / negative
+    #             continue
+    #         folium.CircleMarker(
+    #             location=[pt.y, pt.x],
+    #             radius=bubble_radius(val, vmax),
+    #             color="#333", weight=1,
+    #             fill=True, fill_color=BUBBLE_COLOR, fill_opacity=0.6,
+    #             interactive=False,  # let hover/click pass through to the town outline below
+    #         ).add_to(m)
+    #
+    #     add_bubble_legend(m, LEGEND_TITLE, vmax, BUBBLE_COLOR)
 with tab_bar:
     # One row per town, only the metric chosen in the filters, towns with data only
     chart_df = merged[["NAME", VALUE_COL]].dropna(subset=[VALUE_COL])
