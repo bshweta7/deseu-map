@@ -3,13 +3,12 @@
 All data work lives in fetch_gdf.py, load_input.py and merge_data.py.
 This file is only the UI.
 """
-import folium
 import streamlit as st
 from streamlit_folium import st_folium
 
 from fetch_gdf import fetch_boundaries
 from load_input import load_input
-from map_logic import build_base_map, add_bubble_legend, bubble_radius, normal_map_choro, normal_map_hover
+from map_logic import (build_base_map, bubble_map_choro, map_outlines)
 from merge_data import merge_data
 
 
@@ -79,13 +78,18 @@ with tab_map:
 
     m = build_base_map()
 
-    choro = normal_map_choro(m, merged, VALUE_COL, LEGEND_TITLE)
+    map_outlines(m, merged)
 
-    normal_map_hover(m, merged)
+    # choro = normal_map_choro(m, merged, VALUE_COL, LEGEND_TITLE)
+    bubble_map_choro(m, merged, VALUE_COL, LEGEND_TITLE)
+
+    # normal_map_hover(m, merged)
 
 
-    # ---- Render the map and handle clicks ----
+    # ---- Render the map ----
     out = st_folium(m, width=500, height=800)
+
+    # ---- Handle clicks ----
     clicked = (out or {}).get("last_active_drawing")
     if clicked:
         p = clicked["properties"]
@@ -94,39 +98,8 @@ with tab_map:
         st.metric(f"Savings", p["saved"])
         # st.metric(f"Difference", p["saved"]-p["spent"]) TODO
 
-    # # Bubble color depends on the metric so the two views look different
-    # BUBBLE_COLOR = "#e6550d" if VALUE_COL == "spending" else "#31a354"
-    #
-    # # Town centroids: compute in a projected CRS (Delaware State Plane, meters)
-    # # so the centroid is accurate, then convert back to lat/lon for folium.
-    # centroids = merged.geometry.to_crs(2893).centroid.to_crs(4326)
-    #
-    # # Faint town outlines + hover tooltip + click (kept from before).
-    # folium.GeoJson(
-    #     merged[["NAME", "spent", "saved", "geometry"]],
-    #     style_function=lambda f: {"fillOpacity": 0, "weight": 0.7, "color": "#999"},
-    #     highlight_function=lambda f: {"weight": 2, "color": "#333", "fillOpacity": 0.1},
-    #     tooltip=folium.GeoJsonTooltip(
-    #         fields=["NAME", "spent", "saved"],
-    #         aliases=["Town", "Spent", "Annual savings"],
-    #     ),
-    # ).add_to(m)
-    #
-    # # One bubble per town that has a value for the selected metric
-    # vmax = merged[VALUE_COL].max()
-    # if merged[VALUE_COL].notna().any() and vmax > 0:
-    #     for val, pt in zip(merged[VALUE_COL], centroids):
-    #         if val is None or val != val or val <= 0:  # skip NaN / zero / negative
-    #             continue
-    #         folium.CircleMarker(
-    #             location=[pt.y, pt.x],
-    #             radius=bubble_radius(val, vmax),
-    #             color="#333", weight=1,
-    #             fill=True, fill_color=BUBBLE_COLOR, fill_opacity=0.6,
-    #             interactive=False,  # let hover/click pass through to the town outline below
-    #         ).add_to(m)
-    #
-    #     add_bubble_legend(m, LEGEND_TITLE, vmax, BUBBLE_COLOR)
+
+
 with tab_bar:
     # One row per town, only the metric chosen in the filters, towns with data only
     chart_df = merged[["NAME", VALUE_COL]].dropna(subset=[VALUE_COL])
